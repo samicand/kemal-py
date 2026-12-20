@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kemal Py - Web Bluetooth Kumanda</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #1e222e;
+      --panel-border: #2e3447;
+      --screen: #0b1218;
+      --accent: #38bdf8;
+      --red: #dc2626;
+      --green: #22c55e;
+      --yellow: #fbbf24;
+      --purple: #a78bfa;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 12px;
+      background: var(--bg);
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .app {
+      width: 100%;
+      max-width: 1120px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      transition: all 0.25s ease;
+    }
+    .app.mars-open {
+      grid-template-columns: 3fr 1.15fr;
+    }
+    .controller {
+      background: var(--panel);
+      border: 3px solid var(--panel-border);
+      border-radius: 36px;
+      padding: 18px 20px 22px;
+      position: relative;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .badge-top {
+      margin: -30px auto 14px;
+      width: fit-content;
+      background: #e11d48;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      padding: 6px 20px;
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(225, 29, 72, 0.4);
+    }
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1fr 220px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    .pad-circle {
+      background: #161922;
+      border: 2px solid #2d3345;
+      border-radius: 50%;
+      aspect-ratio: 1 / 1;
+      max-width: 240px;
+      width: 100%;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 8px;
+      padding: 18px;
+    }
+    .btn {
+      border: none;
+      border-radius: 14px;
+      background: #262b38;
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.15;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+    .btn:active, .btn.active-flash {
+      transform: scale(0.94);
+      background: var(--accent) !important;
+      color: #000 !important;
+    }
+    .btn-stop { background: var(--red); }
+    .btn-blue { background: #0284c7; }
+    .btn-slate { background: #334155; }
+    .btn-yellow { background: #ca8a04; }
+    .btn-orange { background: #ea580c; }
+    .btn-mars {
+      background: #b91c1c;
+      width: 100%;
+      padding: 11px 10px;
+      border-radius: 12px;
+      font-size: 13px;
+      margin-top: 12px;
+    }
+    .btn-connect {
+      background: #2563eb;
+      padding: 11px 22px;
+      border-radius: 12px;
+      font-size: 14px;
+      min-width: 185px;
+    }
+    .btn-connect.connected { background: var(--red); }
+    .lcd {
+      background: var(--screen);
+      border: 2px solid var(--accent);
+      border-radius: 18px;
+      padding: 14px 12px;
+      text-align: center;
+      position: relative;
+    }
+    .lcd-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .led {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #ef4444;
+      flex-shrink: 0;
+    }
+    .ay-yildiz {
+      margin-left: auto;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--red);
+      border: 1px solid #fff;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: #fff;
+    }
+    .ay-yildiz.show { display: flex; }
+    .ses-wrap { margin-bottom: 10px; }
+    .ses-label {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--purple);
+      margin-bottom: 4px;
+    }
+    .ses-bars {
+      display: flex;
+      justify-content: center;
+      gap: 5px;
+    }
+    .ses-bar {
+      width: 18px;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--purple);
+    }
+    .ses-bar.off { background: #1e293b; }
+    .label {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+    }
+    .speed-val {
+      font-family: Consolas, monospace;
+      font-size: 32px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1.05;
+      margin: 2px 0 6px;
+    }
+    .bar-bg {
+      height: 9px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 60%;
+      background: var(--accent);
+      transition: width 0.15s ease;
+    }
+    .dist-val {
+      font-family: Consolas, monospace;
+      font-size: 22px;
+      font-weight: 800;
+      color: #34d399;
+      margin-top: 2px;
+    }
+    .dist-lim {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      color: var(--yellow);
+      margin-bottom: 10px;
+    }
+    .badges {
+      display: flex;
+      justify-content: space-between;
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      font-weight: 800;
+      gap: 4px;
+    }
+    .slider-wrap {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      max-width: 190px;
+      height: 10px;
+      background: #0f1117;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--purple);
+      cursor: pointer;
+    }
+    .bottom-row {
+      margin-top: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .bottom-row .btn-side {
+      padding: 11px 16px;
+      min-width: 135px;
+      border-radius: 12px;
+    }
+    .karaoke {
+      display: none;
+      background: var(--screen);
+      border: 3px solid var(--red);
+      border-radius: 24px;
+      padding: 16px 14px;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .app.mars-open .karaoke { display: flex; }
+    .k-title {
+      text-align: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #ef4444;
+      margin-bottom: 10px;
+    }
+    .k-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      justify-content: center;
+      flex: 1;
+      text-align: center;
+      padding: 8px 0;
+    }
+    .k-line {
+      min-height: 20px;
+      font-size: 12px;
+      color: #475569;
+      line-height: 1.3;
+      transition: all 0.15s ease;
+    }
+    .k-line.d1 { color: #e2e8f0; font-size: 13px; }
+    .k-line.d0 { color: var(--yellow); font-size: 15px; font-weight: 800; }
+    .k-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .k-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .k-btn {
+      background: #1e293b;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .k-stat {
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .k-offset {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      color: #e2e8f0;
+    }
+    .pos-up { grid-column: 2; grid-row: 1; }
+    .pos-left { grid-column: 1; grid-row: 2; }
+    .pos-center { grid-column: 2; grid-row: 2; }
+    .pos-right { grid-column: 3; grid-row: 2; }
+    .pos-down { grid-column: 2; grid-row: 3; }
+    @media (max-width: 820px) {
+      .app.mars-open { grid-template-columns: 1fr; }
+      .grid-main { grid-template-columns: 1fr 185px 1fr; gap: 10px; }
+      .pad-circle { padding: 10px; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="controller">
+      <div class="badge-top">KEMAL PY • 4WD RC CONTROLLER</div>
+      <div class="grid-main">
+        <div class="pad-circle">
+          <button class="btn pos-up" data-key="w" onclick="sendCmd('w')">▲<span>W</span></button>
+          <button class="btn pos-left" data-key="a" onclick="sendCmd('a')">◄ A</button>
+          <button class="btn btn-stop pos-center" data-key=" " onclick="sendCmd(' ')">STOP</button>
+          <button class="btn pos-right" data-key="d" onclick="sendCmd('d')">D ►</button>
+          <button class="btn pos-down" data-key="s" onclick="sendCmd('s')">▼<span>S</span></button>
+        </div>
+        <div>
+          <div class="lcd">
+            <div class="lcd-head">
+              <div class="led" id="led"></div>
+              <span id="statusText" style="color:#ef4444">BAĞLI DEĞİL</span>
+              <div class="ay-yildiz" id="ayYildiz">☪★</div>
+            </div>
+            <div class="ses-wrap">
+              <div class="ses-label" id="sesLabel">SES: %100</div>
+              <div class="ses-bars" id="sesBars">
+                <div class="ses-bar"></div>
+                <div class="ses-bar"></div>
+                <div class="ses-bar"></div>
+                <div class="ses-bar"></div>
+                <div class="ses-bar"></div>
+              </div>
+            </div>
+            <div class="label">HIZ (°/sn)</div>
+            <div class="speed-val" id="speedVal">900</div>
+            <div class="bar-bg"><div class="bar-fill" id="speedBar"></div></div>
+            <div class="label">ÖN MESAFE</div>
+            <div class="dist-val" id="distVal">-- cm</div>
+            <div class="dist-lim" id="distLim">Limit: 10 cm</div>
+            <div class="badges">
+              <span id="lightBadge" style="color:#eab308">FAR: AÇIK</span>
+              <span id="hornBadge" style="color:#64748b">KORNA: OFF</span>
+            </div>
+          </div>
+          <button class="btn btn-mars" data-key="m" onclick="sendCmd('m')">★ İSTİKLAL MARŞI (M)</button>
+          <div class="slider-wrap">
+            <input type="range" id="sesSlider" min="1" max="5" step="1" value="5" oninput="onSliderChange(this.value)" />
+          </div>
+        </div>
+        <div class="pad-circle">
+          <button class="btn btn-blue pos-up" data-key="e" onclick="sendCmd('e')">HIZ +<span>(E)</span></button>
+          <button class="btn btn-yellow pos-left" data-key="l" onclick="sendCmd('l')">FAR<span>(L)</span></button>
+          <button class="btn btn-orange pos-right" data-key="h" onclick="sendCmd('h')">KORNA<span>(H)</span></button>
+          <button class="btn btn-slate pos-down" data-key="q" onclick="sendCmd('q')">HIZ -<span>(Q)</span></button>
+        </div>
+      </div>
+      <div class="bottom-row">
+        <button class="btn btn-side" data-key="f" onclick="sendCmd('f')">ENGEL -5 (F)</button>
+        <button class="btn btn-connect" id="connectBtn" onclick="toggleConnection()">Kemal Py'ye Bağlan</button>
+        <button class="btn btn-side" data-key="r" onclick="sendCmd('r')">ENGEL +5 (R)</button>
+      </div>
+    </div>
+    <div class="karaoke" id="karaokePanel">
+      <div class="k-title">★ İSTİKLAL MARŞI</div>
+      <div class="k-lines" id="kLines"></div>
+      <div class="k-controls">
+        <div class="k-row">
+          <button class="k-btn" onclick="stepLine(-1)">▲</button>
+          <span class="k-stat" id="kStat">0.0 sn</span>
+          <button class="k-btn" onclick="stepLine(1)">▼</button>
+        </div>
+        <div class="k-row">
+          <button class="k-btn" onclick="changeOffset(-100)">←</button>
+          <span class="k-offset" id="kOffset">0.0s</span>
+          <button class="k-btn" onclick="changeOffset(100)">→</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const PYBRICKS_SERVICE_UUID = "c5f50001-8280-46da-89f4-6d8051e4aeef";
+    const PYBRICKS_COMMAND_EVENT_UUID = "c5f50002-8280-46da-89f4-6d8051e4aeef";
+    const CMD_WRITE_STDIN = 0x06;
+    const EVT_WRITE_STDOUT = 0x01;
+    const SES_YUZDELERI = [0, 25, 50, 75, 100];
+    const SATIR_BASLANGIC_NOTA = [12, 21, 32, 56, 79, 89, 100, 124];
+    const SATIR_BASLANGIC_MS = [2708, 10315, 15209, 21142, 26709, 34742, 39032, 45742];
+    const SOZLER = [
+      "Korkma, sönmez bu şafaklarda yüzen al sancak;",
+      "Sönmeden yurdumun üstünde tüten en son ocak.",
+      "O benim milletimin yıldızıdır, parlayacak;",
+      "O benimdir, o benim milletimindir ancak.",
+      "Çatma, kurban olayım, çehreni ey nazlı hilal!",
+      "Kahraman ırkıma bir gül; ne bu şiddet, bu celal?",
+      "Sana olmaz dökülen kanlarımız sonra helal...",
+      "Hakkıdır, Hakk'a tapan, milletimin istiklal."
+    ];
+    let bleDevice = null, bleChar = null, buffer = "", sesKademe = 5;
+    let oncekiMars = false, marsBaslangic = 0, zamanOfsetMs = 0, aktifSatirIdx = 0, notaModuAktif = false;
+    const appEl = document.getElementById("app"), ledEl = document.getElementById("led"), statusText = document.getElementById("statusText"), connectBtn = document.getElementById("connectBtn"), kLinesEl = document.getElementById("kLines");
+
+    function setStatus(text, color) { ledEl.style.background = color; statusText.style.color = color; statusText.textContent = text; }
+    function updateSesVisual(kademe) {
+      document.getElementById("sesLabel").textContent = `SES: %${SES_YUZDELERI[kademe - 1]}`;
+      const bars = document.getElementById("sesBars").children;
+      for (let i = 0; i < 5; i++) bars[i].classList.toggle("off", i >= kademe);
+    }
+    function onSliderChange(val) {
+      const k = parseInt(val, 10);
+      if (k !== sesKademe) { sesKademe = k; updateSesVisual(k); sendCmd(String(k)); }
+    }
+    function renderKaraoke() {
+      let html = "";
+      for (let i = 0; i < 7; i++) {
+        const idx = aktifSatirIdx + (i - 3);
+        const text = (idx >= 0 && idx < SOZLER.length) ? SOZLER[idx] : "";
+        const d = Math.abs(i - 3);
+        html += `<div class="${d === 0 ? "k-line d0" : (d === 1 ? "k-line d1" : "k-line")}">${text}</div>`;
+      }
+      kLinesEl.innerHTML = html;
+    }
+    function stepLine(dir) {
+      aktifSatirIdx = Math.max(0, Math.min(SOZLER.length - 1, aktifSatirIdx + dir));
+      renderKaraoke();
+      if (!notaModuAktif && oncekiMars && aktifSatirIdx < SATIR_BASLANGIC_MS.length) {
+        zamanOfsetMs = SATIR_BASLANGIC_MS[aktifSatirIdx] - (Date.now() - marsBaslangic);
+        document.getElementById("kOffset").textContent = `${zamanOfsetMs > 0 ? "+" : ""}${(zamanOfsetMs / 1000).toFixed(1)}s`;
+      }
+    }
+    function changeOffset(diffMs) {
+      zamanOfsetMs += diffMs;
+      document.getElementById("kOffset").textContent = `${zamanOfsetMs > 0 ? "+" : ""}${(zamanOfsetMs / 1000).toFixed(1)}s`;
+    }
+    function hideMars() {
+      appEl.classList.remove("mars-open");
+      document.getElementById("ayYildiz").classList.remove("show");
+      if (oncekiMars) { oncekiMars = false; zamanOfsetMs = 0; aktifSatirIdx = 0; notaModuAktif = false; document.getElementById("kOffset").textContent = "0.0s"; }
+    }
+    function flashKey(tus) {
+      const btn = document.querySelector(`[data-key="${tus}"]`);
+      if (!btn) return;
+      btn.classList.add("active-flash");
+      setTimeout(() => btn.classList.remove("active-flash"), 140);
+    }
+    async function sendCmd(tus) {
+      flashKey(tus);
+      if (!bleChar) return;
+      const payload = new Uint8Array([CMD_WRITE_STDIN, tus.charCodeAt(0)]);
+      try { await bleChar.writeValueWithResponse(payload); } catch (e) { try { await bleChar.writeValueWithoutResponse(payload); } catch (_) {} }
+    }
+    async function toggleConnection() {
+      if (bleDevice && bleDevice.gatt.connected) { bleDevice.gatt.disconnect(); return; }
+      if (!navigator.bluetooth) { alert("Bu tarayıcı Web Bluetooth desteklemiyor. Lütfen Android'de Google Chrome kullan."); return; }
+      try {
+        setStatus("ARANIYOR...", "#fbbf24");
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: "kemal" }, { services: [PYBRICKS_SERVICE_UUID] }],
+          optionalServices: [PYBRICKS_SERVICE_UUID]
+        });
+        bleDevice.addEventListener("gattserverdisconnected", onDisconnected);
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(PYBRICKS_SERVICE_UUID);
+        bleChar = await service.getCharacteristic(PYBRICKS_COMMAND_EVENT_UUID);
+        await bleChar.startNotifications();
+        bleChar.addEventListener("characteristicvaluechanged", onData);
+        connectBtn.textContent = "Bağlantıyı Kes"; connectBtn.classList.add("connected"); setStatus("BAĞLI", "#22c55e");
+      } catch (err) { setStatus("BAĞLI DEĞİL", "#ef4444"); }
+    }
+    function onDisconnected() {
+      bleChar = null; connectBtn.textContent = "Kemal Py'ye Bağlan"; connectBtn.classList.remove("connected"); setStatus("BAĞLI DEĞİL", "#ef4444"); hideMars();
+    }
+    function onData(event) {
+      const bytes = new Uint8Array(event.target.value.buffer);
+      if (!bytes.length || bytes[0] !== EVT_WRITE_STDOUT) return;
+      buffer += new TextDecoder().decode(bytes.slice(1));
+      while (buffer.includes("\n")) {
+        const idx = buffer.indexOf("\n"), line = buffer.slice(0, idx).trim();
+        buffer = buffer.slice(idx + 1);
+        if (line.startsWith("DATA:")) {
+          const p = line.slice(5).split(",");
+          if (p.length >= 8) updateUI(parseInt(p[0],10), parseInt(p[1],10), parseInt(p[2],10), p[3], parseInt(p[4],10), parseInt(p[5],10), parseInt(p[6],10), parseInt(p[7],10), p.length >= 10 ? parseInt(p[9],10) : null);
+        }
+      }
+    }
+    function updateUI(hiz, mesafe, engelLim, durum, isik, korna, engel, mars, marsNota) {
+      document.getElementById("speedVal").textContent = hiz;
+      document.getElementById("speedBar").style.width = `${Math.max(0, Math.min(100, (hiz / 1500) * 100))}%`;
+      const distEl = document.getElementById("distVal");
+      distEl.textContent = `${mesafe} cm`; distEl.style.color = engel ? "#ef4444" : "#34d399";
+      document.getElementById("distLim").textContent = `Limit: ${engelLim} cm`;
+      const lightEl = document.getElementById("lightBadge");
+      lightEl.textContent = isik ? "FAR: AÇIK" : "FAR: KAPALI"; lightEl.style.color = isik ? "#eab308" : "#475569";
+      const hornEl = document.getElementById("hornBadge");
+      if (mars) {
+        hornEl.textContent = "MARŞ: ÇALIYOR"; hornEl.style.color = "#ef4444";
+        appEl.classList.add("mars-open"); document.getElementById("ayYildiz").classList.add("show");
+        if (!oncekiMars) { oncekiMars = true; marsBaslangic = Date.now(); zamanOfsetMs = 0; aktifSatirIdx = 0; document.getElementById("kOffset").textContent = "0.0s"; renderKaraoke(); }
+        let targetIdx = 0;
+        if (marsNota !== null && !Number.isNaN(marsNota)) {
+          notaModuAktif = true; document.getElementById("kStat").textContent = `Nota: ${marsNota}`; document.getElementById("kOffset").textContent = "HUB KİLİTLİ";
+          SATIR_BASLANGIC_NOTA.forEach((n, i) => { if (marsNota >= n) targetIdx = i; });
+        } else {
+          notaModuAktif = false; const elapsed = (Date.now() - marsBaslangic) + zamanOfsetMs;
+          document.getElementById("kStat").textContent = `${(Math.max(0, elapsed) / 1000).toFixed(1)} sn`;
+          SATIR_BASLANGIC_MS.forEach((ms, i) => { if (elapsed >= ms) targetIdx = i; });
+        }
+        targetIdx = Math.min(targetIdx, SOZLER.length - 1);
+        if (targetIdx !== aktifSatirIdx) { aktifSatirIdx = targetIdx; renderKaraoke(); }
+      } else {
+        hornEl.textContent = korna ? "KORNA: ON!" : "KORNA: OFF"; hornEl.style.color = korna ? "#f97316" : "#64748b"; hideMars();
+      }
+      if (engel) setStatus("ENGEL!", "#ef4444"); else if (bleChar) setStatus(durum.toUpperCase(), "#22c55e");
+    }
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (["1","2","3","4","5"].includes(k)) { sesKademe = parseInt(k,10); document.getElementById("sesSlider").value = sesKademe; updateSesVisual(sesKademe); sendCmd(k); }
+      else if (["w","a","s","d"," ","e","q","+","-","r","f","h","l","m"].includes(k)) sendCmd(k);
+    });
+    renderKaraoke();
+  </script>
+</body>
+</html>
